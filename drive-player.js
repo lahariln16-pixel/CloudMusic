@@ -16,6 +16,7 @@
   const status = $("drive-library-status");
   const count = $("drive-song-count");
   const search = $("drive-library-search");
+  const sortSelect = $("drive-library-sort");
   const playIcon = $("drive-player-play-icon");
   const fill = $("drive-player-progress-fill");
   const currentTime = $("drive-player-current-time");
@@ -35,6 +36,30 @@
       ? AUDIO_API + "/stream?id=" + encodeURIComponent(song.id)
       : API + "/?id=" + encodeURIComponent(song.id);
   }
+  function modifiedDate(song) {
+    const value = song.modifiedTime || song.modified_time || song.modifiedAt || song.modified_at;
+    const timestamp = value ? Date.parse(value) : NaN;
+    return Number.isFinite(timestamp) ? timestamp : null;
+  }
+  function formatModified(song) {
+    const timestamp = modifiedDate(song);
+    return timestamp === null ? "Modified time unavailable" : "Modified " + new Intl.DateTimeFormat(undefined, {
+      year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    }).format(timestamp);
+  }
+  function sortSongs() {
+    const currentId = currentIndex >= 0 ? songs[currentIndex]?.id : null;
+    const direction = sortSelect?.value === "modified-asc" ? 1 : -1;
+    songs.sort((a, b) => {
+      const aTime = modifiedDate(a);
+      const bTime = modifiedDate(b);
+      if (aTime === null && bTime === null) return (a.title || "").localeCompare(b.title || "");
+      if (aTime === null) return 1;
+      if (bTime === null) return -1;
+      return (aTime - bTime) * direction;
+    });
+    if (currentId) currentIndex = songs.findIndex(song => song.id === currentId);
+  }
   function render() {
     filtered = songs.filter(s => (s.title + " " + (s.artist || "")).toLowerCase().includes((search?.value || "").trim().toLowerCase()));
     count.textContent = filtered.length + (filtered.length === 1 ? " song" : " songs");
@@ -50,7 +75,7 @@
       const row = document.createElement("button");
       row.type = "button";
       row.className = "w-full flex items-center gap-space-md px-space-sm py-space-md text-left hover:bg-surface-container-high rounded-xl transition-colors";
-      row.innerHTML = '<span class="w-9 text-center text-on-surface-variant font-body-sm">'+String(i+1).padStart(2,"0")+'</span><span class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined">music_note</span></span><span class="min-w-0 flex-1"><span class="block truncate font-label-lg text-label-lg text-on-surface">'+escapeHTML(song.title)+'</span><span class="block truncate font-body-sm text-body-sm text-on-surface-variant">'+escapeHTML(song.artist || "Unknown artist")+'</span></span><span class="material-symbols-outlined text-primary">'+(songs.indexOf(song)===currentIndex && !audio.paused ? "graphic_eq" : "play_arrow")+'</span>';
+      row.innerHTML = '<span class="w-9 text-center text-on-surface-variant font-body-sm">'+String(i+1).padStart(2,"0")+'</span><span class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined">music_note</span></span><span class="min-w-0 flex-1"><span class="block truncate font-label-lg text-label-lg text-on-surface">'+escapeHTML(song.title)+'</span><span class="block truncate font-body-sm text-body-sm text-on-surface-variant">'+escapeHTML(song.artist || "Unknown artist")+'</span><span class="block truncate text-xs text-on-surface-variant/70">'+escapeHTML(formatModified(song))+'</span></span><span class="material-symbols-outlined text-primary">'+(songs.indexOf(song)===currentIndex && !audio.paused ? "graphic_eq" : "play_arrow")+'</span>';
       row.addEventListener("click", () => playSong(songs.indexOf(song), true));
       list.appendChild(row);
     });
@@ -133,6 +158,7 @@
       const data = await response.json();
       if (!Array.isArray(data)) throw new Error("Unexpected library response");
       songs = data.filter(s => s && s.id).map(s => ({...s, title: s.title || s.name || "Untitled", artist: s.artist || "Unknown artist"}));
+      sortSongs();
       filtered = songs;
       status.textContent = songs.length ? "Connected to your CloudMusic Google Drive library." : "No songs were returned by your Google Drive library.";
       if (songs.length) selectSong(0);
@@ -172,6 +198,7 @@
     updateFavorite();
   });
   search?.addEventListener("input", render);
+  sortSelect?.addEventListener("change", () => { sortSongs(); render(); });
   $("drive-refresh")?.addEventListener("click", loadSongs);
   $("drive-player-progress")?.addEventListener("click", e => {
     if (!Number.isFinite(audio.duration) || !audio.duration) return;

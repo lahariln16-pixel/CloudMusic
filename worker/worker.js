@@ -1,4 +1,4 @@
-const MUSIC_FOLDER_ID = "1CNDhtkIoLf3VA-LP1PsWr3Lw9zxwD7vM";
+const MUSIC_FOLDER_ID = "1lCplFe3QucFKChEX8hXTz9lcfZM3pfkA";
 const VIDEO_FOLDER_ID = "1Dsk4udZgNny-ZsROcLrIsGOoWSG9NmJa";
 const GALLERY_FOLDER_ID = "1fC5zqm6oENDHbG-emZ-JtCAFyyTSzqrj";
 
@@ -129,11 +129,56 @@ async function listDriveFiles(folderId, extensions) {
   return files;
 }
 
-async function listSongs() {
-  const songs = await listDriveFiles(MUSIC_FOLDER_ID, ["mp3", "m4a", "wav", "flac"]);
+async function listDriveMusicFiles(folderId, extensions, env) {
+  if (!env.GOOGLE_DRIVE_API_KEY) {
+    throw new Error("GOOGLE_DRIVE_API_KEY is not configured in the CloudMusic Worker.");
+  }
+
+  const files = [];
+  let pageToken = null;
+
+  do {
+    const params = new URLSearchParams({
+      q: `'${folderId}' in parents and trashed = false`,
+      fields: "nextPageToken,files(id,name,mimeType,modifiedTime)",
+      pageSize: "1000",
+      orderBy: "modifiedTime desc",
+      key: env.GOOGLE_DRIVE_API_KEY,
+      supportsAllDrives: "true",
+      includeItemsFromAllDrives: "true"
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+
+    const response = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`);
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Google Drive API returned HTTP ${response.status}: ${detail}`);
+    }
+
+    const data = await response.json();
+    for (const file of data.files || []) {
+      const filename = file.name || "";
+      const lower = filename.toLowerCase();
+      if (!extensions.some(ext => lower.endsWith("." + ext.toLowerCase()))) continue;
+      files.push({
+        id: file.id,
+        title: filename.replace(/\\.[^.]+$/, ""),
+        filename,
+        modifiedTime: file.modifiedTime || null
+      });
+    }
+    pageToken = data.nextPageToken || null;
+  } while (pageToken);
+
+  return files;
+}
+
+async function listSongs(env) {
+  const songs = await listDriveMusicFiles(MUSIC_FOLDER_ID, ["mp3", "m4a", "wav", "flac"], env);
   return songs.map(song => ({ ...song, artist: "Unknown Artist" }));
 }
 
+/* Legacy public-folder listing is retained for video and gallery assets. */
 async function listVideos() {
   return await listDriveFiles(VIDEO_FOLDER_ID, ["mp4", "webm", "mov", "mkv", "m4v"]);
 }
@@ -194,7 +239,7 @@ async function streamFile(request, fileId) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
@@ -202,7 +247,7 @@ export default {
     }
 
     try {
-      if (url.pathname === "/list") return jsonResponse(await listSongs());
+      if (url.pathname === "/list") return jsonResponse(await listSongs(env));
       if (url.pathname === "/videos") return jsonResponse(await listVideos());
       if (url.pathname === "/gallery") return jsonResponse(await listGallery());
       if (url.pathname === "/audius/search") {
