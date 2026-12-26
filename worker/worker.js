@@ -217,25 +217,57 @@ async function streamAudiusTrack(request, trackId) {
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 }
 
-async function streamFile(request, fileId) {
-  const driveUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
-  const requestHeaders = new Headers();
+async function streamFile(request, fileId, env) {
+  if (!env.GOOGLE_DRIVE_API_KEY) {
+    return new Response("Google Drive API key is not configured.", { status: 503, headers: corsHeaders() });
+  }
+
+  // Use Drive's media API rather than the browser download URL. The latter can
+  // redirect through confirmation/interstitial pages and is unreliable for
+  // seeking and continuous audio playback.
+  const driveUrl = new URL(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`);
+  driveUrl.searchParams.set("alt", "media");
+  driveUrl.searchParams.set("key", env.GOOGLE_DRIVE_API_KEY);
+
+  const requestHeaders = new Headers({ "Accept": "*/*" });
   const range = request.headers.get("Range");
   if (range) requestHeaders.set("Range", range);
 
-  const driveResponse = await fetch(driveUrl, {
+  const upstream = await fetch(driveUrl.toString(), {
     method: "GET",
     headers: requestHeaders,
     redirect: "follow"
   });
 
-  const responseHeaders = new Headers(driveResponse.headers);
-  responseHeaders.set("Content-Type", driveResponse.headers.get("Content-Type") || "application/octet-stream");
+  const responseHeaders = new Headers();
+  for (const name of [
+    "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges",
+    "Last-Modified", "ETag"
+  ]) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
+  responseHeaders.set("Content-Type", upstream.headers.get("Content-Type") || "audio/mpeg");
   responseHeaders.set("Content-Disposition", "inline");
+  responseHeaders.set("Accept-Ranges", upstream.headers.get("Accept-Ranges") || "bytes");
+  responseHeaders.set("Cache-Control", "private, no-store");
   responseHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
   for (const [key, value] of Object.entries(corsHeaders())) responseHeaders.set(key, value);
 
-  return new Response(driveResponse.body, { status: driveResponse.status, headers: responseHeaders });
+  if (!upstream.ok && upstream.status !== 206) {
+    const detail = await upstream.text().catch(() => "");
+    console.error("Google Drive media request failed:", upstream.status, detail.slice(0, 500));
+    return new Response("Google Drive could not stream this audio file.", {
+      status: upstream.status,
+      headers: { ...corsHeaders(), "Content-Type": "text/plain; charset=utf-8" }
+    });
+  }
+
+  if (request.method === "HEAD") {
+    await upstream.body?.cancel();
+    return new Response(null, { status: upstream.status, headers: responseHeaders });
+  }
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 }
 
 export default {
@@ -285,7 +317,7 @@ export default {
     }
 
     try {
-      return await streamFile(request, fileId);
+      return await streamFile(request, fileId, env);
     } catch (error) {
       console.error("CloudMusic Drive stream failed:", error);
       return new Response("Google Drive could not stream this file.", { status: 502, headers: corsHeaders() });
