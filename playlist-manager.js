@@ -91,7 +91,7 @@
       const id = String(song.id);
       const label = document.createElement("label");
       label.className = "flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-container-high cursor-pointer";
-      label.innerHTML = '<input type="checkbox" class="playlist-song-check h-4 w-4 accent-[var(--tw-prose-links)]" '+(selectedIds.has(id)?'checked':'')+'><span class="material-symbols-outlined text-primary">music_note</span><span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-on-surface">'+esc(song.title || song.name || "Untitled")+'</span><span class="block truncate text-xs text-on-surface-variant">'+esc(song.artist || "Unknown artist")+'</span></span>';
+      label.innerHTML = '<input type="checkbox" class="playlist-song-check h-4 w-4 accent-primary" '+(selectedIds.has(id)?'checked':'')+'><span class="material-symbols-outlined text-primary">music_note</span><span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-on-surface">'+esc(song.title || song.name || "Untitled")+'</span><span class="block truncate text-xs text-on-surface-variant">'+esc(song.artist || "Unknown artist")+'</span></span>';
       label.querySelector("input").addEventListener("change", event => {
         if (event.target.checked) selectedIds.add(id); else selectedIds.delete(id);
         $("playlist-selected-count").textContent = selectedIds.size + " selected";
