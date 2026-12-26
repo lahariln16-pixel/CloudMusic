@@ -6,6 +6,7 @@
   let songs = [];
   let filtered = [];
   let currentIndex = -1;
+  let activeQueue = null;
   let externalCurrent = null;
   let shuffle = false;
   let repeat = false;
@@ -76,7 +77,7 @@
       row.type = "button";
       row.className = "w-full flex items-center gap-space-md px-space-sm py-space-md text-left hover:bg-surface-container-high rounded-xl transition-colors";
       row.innerHTML = '<span class="w-9 text-center text-on-surface-variant font-body-sm">'+String(i+1).padStart(2,"0")+'</span><span class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined">music_note</span></span><span class="min-w-0 flex-1"><span class="block truncate font-label-lg text-label-lg text-on-surface">'+escapeHTML(song.title)+'</span><span class="block truncate font-body-sm text-body-sm text-on-surface-variant">'+escapeHTML(song.artist || "Unknown artist")+'</span><span class="block truncate text-xs text-on-surface-variant/70">'+escapeHTML(formatModified(song))+'</span></span><span class="material-symbols-outlined text-primary">'+(songs.indexOf(song)===currentIndex && !audio.paused ? "graphic_eq" : "play_arrow")+'</span>';
-      row.addEventListener("click", () => playSong(songs.indexOf(song), true));
+      row.addEventListener("click", () => playSong(songs.indexOf(song), true, songs));
       list.appendChild(row);
     });
   }
@@ -89,11 +90,12 @@
     const icon = favorite?.querySelector(".material-symbols-outlined");
     if (icon) icon.textContent = isFav ? "favorite" : "favorite_border";
   }
-  function selectSong(index) {
-    if (!songs.length) return false;
-    currentIndex = (index + songs.length) % songs.length;
+  function selectSong(index, queue = songs) {
+    if (!queue.length) return false;
+    activeQueue = queue;
+    currentIndex = (index + queue.length) % queue.length;
     externalCurrent = null;
-    const song = songs[currentIndex];
+    const song = queue[currentIndex];
     audio.src = trackUrl(song);
     $("drive-player-title").textContent = song.title || "Untitled";
     $("drive-player-artist").textContent = song.artist || "Unknown artist";
@@ -105,8 +107,8 @@
     render();
     return true;
   }
-  async function playSong(index, autoplay) {
-    if (!selectSong(index)) return;
+  async function playSong(index, autoplay, queue = activeQueue || songs) {
+    if (!selectSong(index, queue)) return;
     if (autoplay) {
       try { await audio.play(); }
       catch (e) { status.textContent = "Playback could not start. Check that the CloudMusic Worker can stream this Drive file."; console.error(e); }
@@ -132,16 +134,31 @@
       console.error(error);
     });
   }
-  window.CloudMusicPlayer = { playExternal };
+  function playPlaylist(playlistSongs) {
+    const queue = (playlistSongs || []).filter(song => song && song.id);
+    if (!queue.length) {
+      status.textContent = "This playlist has no available songs yet.";
+      return;
+    }
+    shuffle = false;
+    $("drive-player-shuffle")?.classList.remove("text-primary");
+    playSong(0, true, queue);
+  }
+  window.CloudMusicPlayer = {
+    playExternal,
+    playPlaylist,
+    getSongs: () => songs.slice()
+  };
 
   function next() {
-    if (externalCurrent) { if (songs.length) playSong(0, true); return; }
-    if (!songs.length) return;
+    const queue = activeQueue || songs;
+    if (externalCurrent) { if (songs.length) playSong(0, true, songs); return; }
+    if (!queue.length) return;
     let index = currentIndex + 1;
-    if (shuffle && songs.length > 1) {
-      do { index = Math.floor(Math.random() * songs.length); } while (index === currentIndex);
+    if (shuffle && queue.length > 1) {
+      do { index = Math.floor(Math.random() * queue.length); } while (index === currentIndex);
     }
-    playSong(index >= songs.length ? 0 : index, true);
+    playSong(index >= queue.length ? 0 : index, true, queue);
   }
   async function loadSongs() {
     status.textContent = "Loading your Google Drive songs…";
@@ -171,16 +188,17 @@
   }
   $("drive-player-play")?.addEventListener("click", async () => {
     if (!songs.length) return;
-    if (currentIndex < 0) selectSong(0);
+    if (currentIndex < 0) selectSong(0, songs);
     if (audio.paused) {
       try { await audio.play(); } catch (e) { console.error(e); }
     } else audio.pause();
   });
   $("drive-player-prev")?.addEventListener("click", () => {
     if (externalCurrent) { audio.currentTime = 0; return; }
-    if (!songs.length) return;
+    const queue = activeQueue || songs;
+    if (!queue.length) return;
     if (audio.currentTime > 3) { audio.currentTime = 0; return; }
-    playSong((currentIndex - 1 + songs.length) % songs.length, true);
+    playSong((currentIndex - 1 + queue.length) % queue.length, true, queue);
   });
   $("drive-player-next")?.addEventListener("click", next);
   $("drive-player-shuffle")?.addEventListener("click", e => {
