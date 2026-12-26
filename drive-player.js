@@ -49,7 +49,7 @@
     }).format(timestamp);
   }
   function sortSongs() {
-    const currentId = currentIndex >= 0 ? songs[currentIndex]?.id : null;
+    const currentId = (!activeQueue || activeQueue === songs) && currentIndex >= 0 ? songs[currentIndex]?.id : null;
     const direction = sortSelect?.value === "modified-asc" ? 1 : -1;
     songs.sort((a, b) => {
       const aTime = modifiedDate(a);
@@ -76,13 +76,13 @@
       const row = document.createElement("button");
       row.type = "button";
       row.className = "w-full flex items-center gap-space-md px-space-sm py-space-md text-left hover:bg-surface-container-high rounded-xl transition-colors";
-      row.innerHTML = '<span class="w-9 text-center text-on-surface-variant font-body-sm">'+String(i+1).padStart(2,"0")+'</span><span class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined">music_note</span></span><span class="min-w-0 flex-1"><span class="block truncate font-label-lg text-label-lg text-on-surface">'+escapeHTML(song.title)+'</span><span class="block truncate font-body-sm text-body-sm text-on-surface-variant">'+escapeHTML(song.artist || "Unknown artist")+'</span><span class="block truncate text-xs text-on-surface-variant/70">'+escapeHTML(formatModified(song))+'</span></span><span class="material-symbols-outlined text-primary">'+(songs.indexOf(song)===currentIndex && !audio.paused ? "graphic_eq" : "play_arrow")+'</span>';
+      row.innerHTML = '<span class="w-9 text-center text-on-surface-variant font-body-sm">'+String(i+1).padStart(2,"0")+'</span><span class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined">music_note</span></span><span class="min-w-0 flex-1"><span class="block truncate font-label-lg text-label-lg text-on-surface">'+escapeHTML(song.title)+'</span><span class="block truncate font-body-sm text-body-sm text-on-surface-variant">'+escapeHTML(song.artist || "Unknown artist")+'</span><span class="block truncate text-xs text-on-surface-variant/70">'+escapeHTML(formatModified(song))+'</span></span><span class="material-symbols-outlined text-primary">'+(song === (activeQueue || songs)[currentIndex] && !audio.paused ? "graphic_eq" : "play_arrow")+'</span>';
       row.addEventListener("click", () => playSong(songs.indexOf(song), true, songs));
       list.appendChild(row);
     });
   }
   function updateFavorite() {
-    const song = songs[currentIndex];
+    const song = (activeQueue || songs)[currentIndex];
     const isFav = !!song && favorites.has(song.id);
     favorite?.classList.toggle("text-primary", isFav);
     favorite?.classList.toggle("text-on-surface-variant", !isFav);
@@ -210,7 +210,7 @@
     e.currentTarget.title = repeat ? "Disable repeat" : "Enable repeat";
   });
   favorite?.addEventListener("click", () => {
-    const song = songs[currentIndex]; if (!song) return;
+    const song = (activeQueue || songs)[currentIndex]; if (!song) return;
     favorites.has(song.id) ? favorites.delete(song.id) : favorites.add(song.id);
     localStorage.setItem("cloudmusic-favorites", JSON.stringify([...favorites]));
     updateFavorite();
