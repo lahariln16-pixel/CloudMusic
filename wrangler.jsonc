@@ -1,5 +1,19 @@
 {
-  "name": "cloud-music-proxy",
-  "main": "worker/worker.js",
-  "compatibility_date": "2026-09-18"
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cloudmusic-app",
+  "main": "worker/app-worker.js",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "ignore": [
+      "worker/**",
+      "node_modules/**",
+      ".git/**",
+      "wrangler*.jsonc",
+      "package*.json",
+      "*.md"
+    ]
+  }
 }
