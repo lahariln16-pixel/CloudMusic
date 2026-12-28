@@ -1,4 +1,4 @@
-const API = "https://cloud-music-proxy.cloudmusiclahari.workers.dev";
+const API = "location.origin";
 
 let songs = [];
 let visibleSongs = [];
