@@ -3,12 +3,21 @@
   "name": "cloudmusic-app",
   "main": "worker/app-worker.js",
   "compatibility_date": "2026-12-28",
+  "d1_databases": [
+    {
+      "binding": "MUSIC_DB",
+      "database_name": "cloudmusic-music",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
     "run_worker_first": true,
     "ignore": [
       "worker/**",
+      "migrations/**",
       "node_modules/**",
       ".git/**",
       "wrangler*.jsonc",
