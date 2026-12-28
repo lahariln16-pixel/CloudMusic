@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const API = "https://cloud-music-proxy.mylahari.workers.dev";
+  const API = "location.origin";
   const AUDIO_API = "https://cloudmusic-audius.mylahari.workers.dev";
   const audio = new Audio();
   let songs = [];
