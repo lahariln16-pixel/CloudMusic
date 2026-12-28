@@ -1,5 +1,5 @@
 const API =
-    "https://cloud-music-proxy.mylahari.workers.dev";
+    "location.origin";
 
 const videoPlayer = document.querySelector("#videoPlayer");
 const videoTitle = document.querySelector("#videoTitle");
