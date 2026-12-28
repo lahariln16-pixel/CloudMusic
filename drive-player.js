@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const API = "location.origin";
+  const API = window.location.origin;
   const AUDIO_API = "https://cloudmusic-audius.mylahari.workers.dev";
   const audio = new Audio();
   let songs = [];
@@ -35,7 +35,7 @@
   function trackUrl(song) {
     return song.source === "audius"
       ? AUDIO_API + "/stream?id=" + encodeURIComponent(song.id)
-      : API + "/?id=" + encodeURIComponent(song.id);
+      : API + "/music/stream?id=" + encodeURIComponent(song.id);
   }
   function modifiedDate(song) {
     const value = song.modifiedTime || song.modified_time || song.modifiedAt || song.modified_at;
@@ -111,7 +111,7 @@
     if (!selectSong(index, queue)) return;
     if (autoplay) {
       try { await audio.play(); }
-      catch (e) { status.textContent = "Playback could not start. Check that the CloudMusic Worker can stream this Drive file."; console.error(e); }
+      catch (e) { status.textContent = "Playback could not start. Check the D1 music stream endpoint."; console.error(e); }
     }
   }
   function playExternal(track) {
@@ -161,7 +161,7 @@
     playSong(index >= queue.length ? 0 : index, true, queue);
   }
   async function loadSongs() {
-    status.textContent = "Loading your Google Drive songs…";
+    status.textContent = "Loading your D1 music library…";
     try {
       const response = await fetch(API + "/list", { cache: "no-store" });
       if (!response.ok) {
@@ -177,13 +177,13 @@
       songs = data.filter(s => s && s.id).map(s => ({...s, title: s.title || s.name || "Untitled", artist: s.artist || "Unknown artist"}));
       sortSongs();
       filtered = songs;
-      status.textContent = songs.length ? "Connected to your CloudMusic Google Drive library." : "No songs were returned by your Google Drive library.";
+      status.textContent = songs.length ? "Connected to your CloudMusic D1 music library." : "Your D1 music library is empty. Upload audio files to get started.";
       if (songs.length) selectSong(0);
       render();
     } catch (e) {
-      status.textContent = "Google Drive failed to load: " + (e?.message || "Unknown error") + ". Check that the Drive folder is shared publicly, then press Refresh library.";
+      status.textContent = "D1 music library failed to load: " + (e?.message || "Unknown error") + ". Check the Worker D1 binding and apply migrations.";
       count.textContent = "Library unavailable";
-      console.error("CloudMusic Drive library:", e);
+      console.error("CloudMusic D1 music library:", e);
     }
   }
   $("drive-player-play")?.addEventListener("click", async () => {
@@ -217,7 +217,7 @@
   });
   search?.addEventListener("input", render);
   sortSelect?.addEventListener("change", () => { sortSongs(); render(); });
-  $("drive-refresh")?.addEventListener("click", loadSongs);
+  $("drive-refresh")?.addEventListener("click", loadSongs);\n  window.addEventListener("cloudmusic-library-updated", loadSongs);
   $("drive-player-progress")?.addEventListener("click", e => {
     if (!Number.isFinite(audio.duration) || !audio.duration) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -235,7 +235,7 @@
     $("drive-player-volume-fill").style.width = (audio.volume * 100) + "%";
     $("drive-player-mute").title = muted ? "Unmute" : "Mute";
   });
-  audio.addEventListener("play", () => { playIcon.textContent = "pause"; status.textContent = "Now playing from your Drive library."; render(); });
+  audio.addEventListener("play", () => { playIcon.textContent = "pause"; status.textContent = "Now playing from your D1 music library."; render(); });
   audio.addEventListener("pause", () => { playIcon.textContent = "play_arrow"; render(); });
   audio.addEventListener("timeupdate", () => {
     currentTime.textContent = time(audio.currentTime);
