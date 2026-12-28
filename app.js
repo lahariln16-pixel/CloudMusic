@@ -1,4 +1,4 @@
-const API = "location.origin";
+const API = window.location.origin;
 
 let songs = [];
 let visibleSongs = [];
@@ -30,7 +30,7 @@ const volumeBar = document.querySelector(".volume div");
 
 
 function driveURL(id) {
-    return `${API}/?id=${encodeURIComponent(id)}`;
+    return `${API}/music/stream?id=${encodeURIComponent(id)}`;
 }
 
 
@@ -55,7 +55,7 @@ async function loadSongs() {
         songs = await response.json();
         visibleSongs = songs;
 
-        console.log(`Loaded ${songs.length} songs from Google Drive`);
+        console.log(`Loaded ${songs.length} songs from D1`);
 
         if (songs.length > 0) {
             loadSong(0);
@@ -64,7 +64,7 @@ async function loadSongs() {
         renderSongs();
 
     } catch (error) {
-        console.error("Could not load Google Drive songs:", error);
+        console.error("Could not load D1 songs:", error);
     }
 }
 
