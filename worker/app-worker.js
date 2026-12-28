@@ -1,7 +1,7 @@
 import apiWorker from "./worker.js";
+import d1MusicWorker from "./d1-music.js";
 
 const API_PATHS = new Set([
-  "/list",
   "/videos",
   "/gallery",
   "/audius/search",
@@ -12,14 +12,16 @@ const API_PATHS = new Set([
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const isDriveStream = url.pathname === "/" && url.searchParams.has("id");
-    const isApiRequest = API_PATHS.has(url.pathname) || isDriveStream;
 
-    if (isApiRequest) {
-      return apiWorker.fetch(request, env, ctx);
+    // The personal music library (including /list) is backed only by D1.
+    if (url.pathname === "/list" || url.pathname.startsWith("/music/")) {
+      return d1MusicWorker.fetch(request, env, ctx);
     }
 
-    // All other requests are served by Workers Static Assets.
+    const isLegacyMediaStream = url.pathname === "/" && url.searchParams.has("id");
+    if (API_PATHS.has(url.pathname) || isLegacyMediaStream) {
+      return apiWorker.fetch(request, env, ctx);
+    }
     return env.ASSETS.fetch(request);
   }
 };
